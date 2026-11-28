@@ -113,7 +113,8 @@ def submit_order(order):
         locked.submitted_at = now
         locked.last_activity_at = now
         locked.save(update_fields=["status", "submitted_at", "last_activity_at", "updated_at"])
-    emails.notify_submitted(locked)
+    from . import notifications
+    transaction.on_commit(lambda: notifications.dispatch_submitted(locked.pk))
     return locked, True
 
 
@@ -121,7 +122,7 @@ def submit_order(order):
 def sweep_abandoned_orders(now=None):
     now = now or timezone.now()
     idle = timedelta(minutes=getattr(settings, "ORDER_ABANDON_MINUTES", 30))
-    stats = {"abandoned": 0, "recovery": 0, "retried": 0, "converted": 0}
+    stats = {"abandoned": 0, "recovery": 0, "retried": 0, "converted": 0, "client_retried": 0}
 
     drafts = (
         Order.objects.filter(
@@ -166,6 +167,19 @@ def sweep_abandoned_orders(now=None):
             stats["retried"] += 1
         except Exception:
             logger.exception("Retry of admin notification failed for %s", order.reference)
+
+    # Safety net: a submitted order whose client confirmation never went out gets retried.
+    stuck_clients = Order.objects.filter(
+        status=Order.Status.SUBMITTED, confirmation_sent=False,
+        submitted_at__lt=now - timedelta(minutes=3),
+        submitted_at__gte=now - timedelta(days=2),
+    ).exclude(email="")
+    for order in stuck_clients:
+        try:
+            emails.send_client_received_email(order)
+            stats["client_retried"] += 1
+        except Exception:
+            logger.exception("Retry of client confirmation failed for %s", order.reference)
 
     if any(stats.values()):
         logger.info("Order sweep: %s", stats)

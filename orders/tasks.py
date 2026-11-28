@@ -21,3 +21,10 @@ def send_order_digest_task():
     """Once a day: ranked pipeline digest to the admin inboxes."""
     from . import engagement_notifications
     return engagement_notifications.send_digest()
+
+
+# ═══ ASYNC SUBMIT DELIVERY ═══
+@shared_task(bind=True, autoretry_for=(Exception,), retry_backoff=True, max_retries=3)
+def notify_submitted_task(self, pk):
+    from . import notifications
+    return notifications.deliver_submitted(pk)

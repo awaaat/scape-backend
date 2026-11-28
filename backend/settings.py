@@ -509,6 +509,8 @@ ORDER_NOTIFICATION_EMAILS = env.list("ORDER_NOTIFICATION_EMAILS", default=[
 ORDER_FRONTEND_URL = env("ORDER_FRONTEND_URL", default="https://thesis.scapedatasolutions.com")
 # Minutes of silence before a draft with an email/phone counts as abandoned.
 ORDER_ABANDON_MINUTES = env.int("ORDER_ABANDON_MINUTES", default=30)
+# How submitted-order emails are delivered: "thread" (default, no extra infrastructure) or "celery".
+ORDER_NOTIFY_MODE = env("ORDER_NOTIFY_MODE", default="thread")
 ORDER_FILE_MAX_MB = env.int("ORDER_FILE_MAX_MB", default=25)
 ORDER_MAX_FILES = env.int("ORDER_MAX_FILES", default=10)
 # Reuses the project-attachments Supabase bucket unless you set a dedicated one.
